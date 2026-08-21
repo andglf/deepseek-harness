@@ -39,7 +39,7 @@
 | 文件 | 来源 | 深度 | 内容 |
 | --- | --- | --- | --- |
 | [python-sdk.zh.md](python-sdk.zh.md) | `docs/user/guide/python-sdk.zh.md` | 入门 | 安装、跑示例、程序中调用 |
-| [python-sdk-usage.zh.md](python-sdk-usage.zh.md) | 无（本合集原创整理） | 中级 | 使用方式全景：唯一 stdio 调用形态、与 Web UI 的隔离与共享、组合扩展（挂 skill/工具）、LLM 三层配置、场景选型 |
+| [python-sdk-usage.zh.md](python-sdk-usage.zh.md) | 无（本合集原创整理） | 中级 | 使用方式全景：唯一 stdio 调用形态、与 Web UI 的隔离与共享、组合扩展（挂 skill/工具）、LLM 三层配置、场景选型、裸 API 迁移对比（效果提升机制/代价/边界） |
 | [python-sdk-reference.zh.md](python-sdk-reference.zh.md) | `python/sdk/README.zh.md` | 深入 | SDK 权威参考：RunResult、通知、runtime 选择 |
 | [jsonrpc-agent.md](jsonrpc-agent.md) | `examples/jsonrpc-agent/README.md` | 中级 | SDK 内置组合的工具清单与环境变量（**英文版**，仓库无中文版） |
 

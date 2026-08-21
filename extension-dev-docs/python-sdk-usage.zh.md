@@ -140,6 +140,45 @@ print(result.final_response)
 典型场景：CI/定时批量任务、把 agent 嵌进自己的 Python 服务（`on_notification` 实时消费
 根会话与 subagent 事件流）、评测基准（可复现的结构化结果）、组合实验（换模型/换沙箱）。
 
+## 7. 从「裸 API 接入」迁到 harness：效果提升从哪来
+
+已有系统直接调大模型 API（拼 prompt → 对话 → 拿文本），简单任务可用、复杂任务效果差——
+换成 harness 会明显提升。原理要说清：**harness 不会让模型变聪明，改变的是模型的
+「答题环境」**。模型甚至可以不换（`base_url` 继续指向现有端点），提升全部来自工程层。
+
+### 机制对照
+
+| 裸 API 的死穴 | harness 的解法（均为已核实的包） |
+| --- | --- |
+| 模型只能「说」不能「做」，错了自己不知道 | **工具反馈闭环**：`bash`（持久 shell，跨轮保留 cd/env/函数）+ 文件读写编辑；跑命令 → 看真实输出 → 修正 → 再验证，准确率靠多轮真实反馈收敛，不靠一次猜对 |
+| 复杂任务上下文爆炸或关键信息被稀释 | **上下文工程**：`dsh-compaction-basic`（80% 阈值自动摘要，保留约 16%）、`dsh-compaction-tool-result-pruner`（工具输出裁剪）、workspace 上下文注入 |
+| 过程细节淹没主任务 | **任务分解**：`dsh-subagent`（子 agent 独立上下文干活，只回传结论）+ `dsh-tool-todo`（长任务自列清单自勾进度） |
+| 领域经验/外部能力全靠手拼 prompt | **外挂层**：skill（`SKILL.md` 按需加载团队经验）、`dsh-mcp-client`（外部工具生态）、web 搜索/抓取 |
+| 重试/超时/计量/截断都要自己零散写 | **可靠性工程**：`dsh-llm-retry`、超时策略、`dsh-token-meter`、`max_tokens` 管理、KV-cache 友好的 append-only 会话 |
+
+### 迁移方式
+
+把现有系统里「拼 prompt → 调 API → 拿文本」那段替换为：
+
+```python
+with DeepSeekHarness(base_url="现有端点", api_key="现有key",
+                     cwd=任务工作区) as harness:
+    result = harness.run("原来的任务描述", session_id=...)
+    # final_response / finish_reason / events / notifications 全结构化
+```
+
+`base_url` 指向现有 OpenAI 兼容端点即可，模型与凭据不用换；`on_notification`
+可把执行过程实时推给现有系统做进度展示。
+
+### 代价与边界（实话）
+
+- **token 消耗上升**：迭代循环 = 多次模型调用，复杂任务花费可达单次问答的几倍到几十倍；
+  换来的是成功率（KV-cache 与压缩有兜底，但不免费）。
+- **执行需要权限**：它真的会跑命令、改文件。`cwd` 应指向可丢弃/隔离的工作区
+  （容器、独立 checkout），或挂沙箱策略。
+- **这些情况别迁**：单轮知识问答、分类、抽取、改写——裸 API 更快更便宜。
+  判断标准同第 6 节：任务需要「看结果再决定下一步」才值得，否则别换。
+
 ## 附：本次核实用到的关键文件
 
 | 事实 | 文件 |
