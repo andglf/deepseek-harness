@@ -39,6 +39,7 @@
 | 文件 | 来源 | 深度 | 内容 |
 | --- | --- | --- | --- |
 | [python-sdk.zh.md](python-sdk.zh.md) | `docs/user/guide/python-sdk.zh.md` | 入门 | 安装、跑示例、程序中调用 |
+| [python-sdk-usage.zh.md](python-sdk-usage.zh.md) | 无（本合集原创整理） | 中级 | 使用方式全景：唯一 stdio 调用形态、与 Web UI 的隔离与共享、组合扩展（挂 skill/工具）、LLM 三层配置、场景选型 |
 | [python-sdk-reference.zh.md](python-sdk-reference.zh.md) | `python/sdk/README.zh.md` | 深入 | SDK 权威参考：RunResult、通知、runtime 选择 |
 | [jsonrpc-agent.md](jsonrpc-agent.md) | `examples/jsonrpc-agent/README.md` | 中级 | SDK 内置组合的工具清单与环境变量（**英文版**，仓库无中文版） |
 
@@ -82,7 +83,7 @@
 - **零基础写工具**：cordis-primer → first-plugin → tool → adding-a-tool →（需要时查 tools / tool-catalog）
 - **写 skill Provider**：cordis-primer → first-plugin → plugin-lifecycle → service → skills →（参考 capability-roles 三包拆分）
 - **写 SKILL.md 内容**：直接看 examples\skills\ 两个内置 skill 的写法
-- **用 Python 接入**：python-sdk → python-sdk-reference →（组合细节看 jsonrpc-agent；跑 examples\python-sdk\minimal.py）
+- **用 Python 接入**：python-sdk → python-sdk-usage（先弄清调用形态与 Web UI 的边界）→ python-sdk-reference →（组合细节看 jsonrpc-agent；跑 examples\python-sdk\minimal.py）
 - **不知道往哪挂扩展**：extension-cookbook 的映射表 → capability-seams 的 seam 图谱 →（成品参考 examples\plugins\）
 
 > 注意：这是复制出来的快照，不会随源文档更新。若内容有出入，请以 `docs/` 等目录下的原文为准。
