@@ -1,6 +1,6 @@
 # Python SDK 使用方式全景（经验整理）
 
-> 本文不是官方文档的复制，而是基于 2026-08 master 分支源码逐项核实后的使用经验整理。
+> 本文不是官方文档的复制，而是基于 2026-09 master 分支（dsh v0.1.5-alpha.2）源码逐项核实后的使用经验整理。
 > 安装与 API 细节见 [python-sdk.zh.md](python-sdk.zh.md) 与 [python-sdk-reference.zh.md](python-sdk-reference.zh.md)；
 > 本文回答的是更上层的问题：**有哪几种调用方式、和 Web UI 是什么关系、怎么加东西、模型在哪配**。
 > 若与源码有出入，以源码为准。
@@ -12,45 +12,46 @@ Python SDK（`deepseek-harness-sdk`，导入名 `deepseek_harness`）**没有**�
 （实现见 `python/sdk/src/deepseek_harness/client.py` 的 `subprocess.Popen`）。
 
 「不部署 harness」就是它的默认且唯一的模式：pip 安装时自动带上平台 wheel
-`deepseek-harness-runtime-bin`（内置单文件可执行程序 `dsh-jsonrpc-agent`），
+`deepseek-harness-runtime-bin`（内置单文件可执行程序，安装 `dsh` 命令行入口），
 **不需要系统装 Node.js，不需要预先起任何服务**。子进程跨多次 `run()` 复用，
 用作上下文管理器或显式 `close()`。
 
-启动哪个运行时有 4 档选择（解析顺序见 `client.py` 的 `_default_launch_args`）：
+启动哪个运行时、跑什么组合由这几个参数决定（解析顺序见 `client.py` 的 `_default_launch_args`）：
 
-| 方式 | 说明 |
+| 参数 | 说明 |
 | --- | --- |
-| 内置运行时（默认） | 什么都不传，用 pip 装的 exe + 内置默认 Cordis 配置 |
-| `cordis=` 传配置文件 | 仍用内置 exe，但跑自己的插件组合（必须保留 `sdk-jsonrpc-server` 行） |
-| `runtime_bin=` | 指定自建的运行时二进制（仍是本机子进程） |
-| `bridge_bin=` / `launch_args_override=` | 开发用 node 闭包 / 完全自定义启动命令 |
+| 内置运行时（默认） | 什么都不传，用 pip 装的 `dsh` CLI + 缺省 `--profile sdk` |
+| `dsh_home=` | **必填**（或设 `DSH_HOME` 环境变量）：harness 主目录，会话落在 `$DSH_HOME/sessions`；SDK 刻意不隐式复用 `~/.dsh`，缺了启动即报错 |
+| `profile=` | 选内置组合：`sdk`（完整）或 `sdk-minimal`（极简），组合内容见 [jsonrpc-agent.md](jsonrpc-agent.md) |
+| `dsh_bin=` / `patches=` | 指定自建运行时二进制 / 在 profile 之上叠自己的组合 patch 文件。旧参数 `cordis=`、`runtime_bin=`、`bridge_bin=`、`launch_args_override=` 均已删除（自定义 argv 收编为内部测试适配器，非公开 API） |
 
 ## 2. 没有「部署 harness 后通过 HTTP 调用」这条路
 
-- Web UI（`dsh web`）背后确实有 HTTP 服务（`packages/api`：`remotes → gateway → connection → webserver` 的 Typert RPC 栈），但那是给它自家浏览器客户端用的，**不对 Python SDK 开放**，SDK 里没有对应的 HTTP 客户端。
+- Web UI（`dsh web`）背后确实有 HTTP 服务（`packages/api` 的 remotes/gateway，加上 `packages/client/connection` 与 `packages/host/webserver` 组成的 Typert RPC 栈），但那是给它自家浏览器客户端用的，**不对 Python SDK 开放**，SDK 里没有对应的 HTTP 客户端。
 - SDK 子进程**不监听任何 HTTP/WebSocket 端口**，只有 stdin/stdout 两个管道，所以浏览器也无法查看/操作 Python 里跑起来的会话。
 - 想要「服务端集中部署、客户端远程调用」的形态，现成替代：
-  - **ACP**（`examples/acp-agent`）：Agent Client Protocol 自动化服务器，面向程序化客户端；
+  - **ACP**（`dsh --profile acp`，源码 `packages/acp`）：Agent Client Protocol 自动化服务器，面向程序化客户端；
   - **headless CLI**（`dsh --profile headless "任务"`）：一次性任务、机器可读输出，外部程序 shell 包一层即可。
-- 用 `launch_args_override` 塞一个 stdio 转发 wrapper（如 ssh 到远端进程）理论上可行，但非官方支持用法，握手/超时/关闭语义要自己兜。
+- 用 `dsh_bin=` 指到一个 stdio 转发 wrapper（如 ssh 到远端进程）理论上可行，但非官方支持用法，握手/超时/关闭语义要自己兜。
 
 ## 3. 与 Web UI 的关系：三处隔离 + 一处共享
 
 | 隔离点 | Web UI（`dsh web`） | Python SDK |
 | --- | --- | --- |
 | 进程 | 自己的 host 进程（内嵌 agent），浏览器只是客户端 | Python 拉起的独立子进程 |
-| 会话存储 | `~/.dsh/sessions`（`DSH_HOME` 可覆盖，见 `packages/bundle/base/cordis.patch.yml`） | `DSH_SESSION_ROOT`，默认 `./.sessions`（进程 cwd 下） |
-| 组合（skill/工具/插件） | base bundle 的完整 profile | 传给 SDK 的 `cordis.yml`（默认极简组合） |
+| 会话存储 | `$DSH_HOME/sessions`（缺省 `~/.dsh/sessions`，见 `packages/bundle/base/cordis.patch.yml`） | `$DSH_HOME/sessions`（`dsh_home` 必填，与 Web 同布局） |
+| 组合（skill/工具/插件） | `dsh-base` 完整 profile | SDK 的 profile（`sdk` / `sdk-minimal`）+ patch 层 |
 
-结论：**Python 里创建的会话 Web UI 看不到，两边的组合配置互不相干**。
+结论：按推荐用法（SDK 用独立 `dsh_home`，见下）**Python 里创建的会话 Web UI 看不到，两边的组合配置互不相干**。
 
 两点精确补充（容易踩坑）：
 
-1. **底层格式同源但编码不混**。两边共用 `dsh-session-persistence-jsonl` 后端，磁盘布局
-   `<root>/<normalized-cwd>/<session-id>/session.jsonl.zstd`。但一个 root 只认一种编码：
-   默认 zstd，教程的 `minimal.cordis.yml` 是 `compression: none`，互斥（后端会直接拒绝）。
-   即使把 SDK 的 `session_root` 指到 `~/.dsh/sessions`，也只是文件层面可被 host 的启动发现
-   机制读到，不是受支持的产品通路，别指望 Web UI 开箱即用地列出外部进程写入的会话。
+1. **路径布局已同源但编码不混**。两边共用 `dsh-session-persistence-jsonl` 后端，磁盘布局
+   `<root>/<normalized-cwd>/<session-id>/session.jsonl.zstd`，root 都是 `$DSH_HOME/sessions`。
+   但一个 root 只认一种编码：Web（dsh-base）与 `sdk` profile 是 zstd，`sdk-minimal` 是
+   `compression: none`，互斥（后端会直接拒绝）。若让 `sdk-minimal` 与 Web 共用同一个
+   `DSH_HOME`，两边会往同一 root 写不同编码——给 SDK 单独一个 `dsh_home`（如 `~/.dsh-sdk`）
+   最省心；SDK 不隐式使用 `~/.dsh` 正是为此。
 2. **skill 是磁盘共享的**（这是唯一的共享点）。skill 本质是 Markdown 目录，不是某个进程私有的
    注册表。`dsh-skill-filesystem` 默认扫描（rank 从高到低）：
 
@@ -67,21 +68,26 @@ Python SDK（`deepseek-harness-sdk`，导入名 `deepseek_harness`）**没有**�
 
 ## 4. 默认组合够干什么、怎么加东西
 
-先纠正一个常见误解：默认组合**不是没有任何工具**，它有 `bash`（持久 shell）+
-`str_replace_editor`（读/写/改文件）。bash 能跑任何命令、编辑器能改任何文件，
-「看代码 → 改代码 → 跑验证」的核心循环是完整的。缺的 skill / todo / 子代理 / web 搜索等
-是增强件。
+先纠正一个常见误解：默认 profile**不是没有任何工具**，它至少有平台持久 shell
+（Linux/macOS 为 `bash`，Windows 为 `pwsh`）。两档分工：`sdk-minimal` 只有这个 shell
+（bash 本身能读能写能跑验证，「看代码 → 改代码 → 跑验证」的循环靠 shell 也转得动，
+但没有专用编辑器工具）；`sdk` 叠在 dsh-base 之上，带 `read`/`write`/`edit` 文件工具、
+搜索、subagent、todo、上下文压缩。`str_replace_editor` 不在任何默认组合中，需要时用
+patch 加入。
 
 关键事实：**exe 里把全家桶插件都打包了**。`python/sdk-runtime/package.json` 的闭包清单
 包含 `dsh-skill`、`dsh-skill-filesystem`、`dsh-tool-skill`、`dsh-tool-fs`、`dsh-tool-todo` 等
 全套 `dsh-tool-*`、`dsh-llm-pi-ai`、`dsh-mcp-client`、沙箱系列——和 Web UI 用的是同一批包。
-所以「加东西」不需要换运行时，只需要**换组合文件**：
+所以「加东西」不需要换运行时，只需要**换组合层**：
 
-- 底子二选一：`examples/jsonrpc-agent/minimal.cordis.yml`（极简）或
-  `examples/jsonrpc-agent/cordis.yml`（完整：subagent、todo、文件工具、上下文压缩）；
-- 唯一硬性要求：清单里保留 `sdk-jsonrpc-server` 那一行（否则没有客户端入口）；
-- 挂 skill 三件套（照 `packages/bundle/base/cordis.patch.yml` 的挂法），并把 agent-spine
-  的开关打开：
+- 底子二选一：`profile="sdk-minimal"`（极简）或 `profile="sdk"`（完整：subagent、todo、
+  文件工具、上下文压缩；组合源文件在 `packages/bundle/sdk-minimal/` 与
+  `packages/bundle/sdk-app/cordis.patch.yml`）；
+- 自定义内容写进组合 patch（`patches=(...)` 传入，或放
+  `$DSH_HOME/profiles/<name>/cordis.patch.yml`）；唯一硬性要求：patch 别把
+  `sdk-jsonrpc-server` 那行删了（否则没有客户端入口）；
+- 在 `sdk-minimal` 上挂 skill 三件套（照 `packages/bundle/base/cordis.patch.yml` 的挂法
+  写进 patch）；`sdk` profile 叠的 dsh-base 里 skill 默认已挂，无需任何开关：
 
 ```yaml
 - id: skill
@@ -94,13 +100,15 @@ Python SDK（`deepseek-harness-sdk`，导入名 `deepseek_harness`）**没有**�
   name: '@deepseek-ai/dsh-tool-skill'         # 面向模型的 skill 工具
 ```
 
-然后在 `agent-spine` 的 config 里 `skills: enabled: true`（完整示例里默认是关的）。
+然后在 `sdk-minimal` 的 patch 里照上面的清单插入即可（旧版需要在 `agent-spine` 里开
+`skills: enabled: true`，该插件已退役，现行 dsh-base 无此开关）。
 
 使用：
 
 ```python
 DeepSeekHarness(provider="deepseek-official", model="deepseek-v4-flash",
-                cordis="my-agent.cordis.yml", ...)
+                dsh_home="~/.dsh-sdk", profile="sdk",
+                patches=("my-overlay.cordis.patch.yml",), ...)
 ```
 
 ## 5. LLM 在哪配（对应 Web UI 的模型设置页）
@@ -134,7 +142,7 @@ print(result.final_response)
 | --- | --- |
 | 人工交互、看 UI | `dsh web` |
 | 一条命令跑完就退 | `dsh --profile headless "任务"` |
-| 编辑器（Zed 等）内集成 | ACP（`acp-agent`） |
+| 编辑器（Zed 等）内集成 | ACP（`dsh --profile acp`） |
 | Python 程序里编排、要事件流/结构化结果/自定义组合 | Python SDK |
 
 典型场景：CI/定时批量任务、把 agent 嵌进自己的 Python 服务（`on_notification` 实时消费
@@ -162,7 +170,7 @@ print(result.final_response)
 
 ```python
 with DeepSeekHarness(base_url="现有端点", api_key="现有key",
-                     cwd=任务工作区) as harness:
+                     dsh_home=独立主目录, cwd=任务工作区) as harness:
     result = harness.run("原来的任务描述", session_id=...)
     # final_response / finish_reason / events / notifications 全结构化
 ```
@@ -183,12 +191,12 @@ with DeepSeekHarness(base_url="现有端点", api_key="现有key",
 
 | 事实 | 文件 |
 | --- | --- |
-| stdio 子进程传输、启动 4 档 | `python/sdk/src/deepseek_harness/client.py` |
+| stdio 子进程传输、启动参数（profile / patch / dsh_home） | `python/sdk/src/deepseek_harness/client.py` |
 | SDK 入口与构造参数 | `python/sdk/src/deepseek_harness/api.py` |
-| SDK 内置默认组合（默认 `./.sessions`） | `python/sdk-runtime/src/deepseek_harness_runtime/runtime/cordis.yml` |
+| SDK 内置组合（sdk-minimal 极简 / sdk-app 叠加层） | `packages/bundle/sdk-minimal/cordis.patch.yml`、`packages/bundle/sdk-app/cordis.patch.yml` |
 | exe 打包的插件闭包（全家桶） | `python/sdk-runtime/package.json` |
-| Web UI 会话 root（`~/.dsh/sessions`）与 skill 挂法 | `packages/bundle/base/cordis.patch.yml` |
+| Web UI 会话 root（`$DSH_HOME/sessions`）与 skill 挂法 | `packages/bundle/base/cordis.patch.yml` |
 | skill 扫描目录与格式 | `packages/skill/skill-filesystem/README.md` |
 | JSONL 磁盘布局、一 root 一编码 | `packages/session/session-persistence-jsonl/README.md` |
 | Web UI 的 HTTP 栈不对 SDK 开放 | `packages/api/README.md` |
-| 完整组合示例（subagent/todo/压缩） | `examples/jsonrpc-agent/cordis.yml` |
+| 完整组合底子（subagent/todo/压缩） | `packages/bundle/base/cordis.patch.yml` |

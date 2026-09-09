@@ -1,7 +1,7 @@
 # 扩展开发文档合集（Skill / Tool / 插件 / Python SDK）
 
 本文件夹汇集了仓库中扩展开发相关的中文文档，方便集中阅读。
-除 [jsonrpc-agent.md](jsonrpc-agent.md) 为英文版（仓库中无对应中文版）外，其余均取自中文版（`.zh.md`）。
+除 [jsonrpc-agent.md](jsonrpc-agent.md) 为本合集原创整理（原英文源 `examples/jsonrpc-agent/README.md` 已随顶层 `examples/` 退役）外，其余均取自中文版（`.zh.md`）。
 
 ## Skill 开发
 
@@ -39,9 +39,9 @@
 | 文件 | 来源 | 深度 | 内容 |
 | --- | --- | --- | --- |
 | [python-sdk.zh.md](python-sdk.zh.md) | `docs/user/guide/python-sdk.zh.md` | 入门 | 安装、跑示例、程序中调用 |
-| [python-sdk-usage.zh.md](python-sdk-usage.zh.md) | 无（本合集原创整理） | 中级 | 使用方式全景：唯一 stdio 调用形态、与 Web UI 的隔离与共享、组合扩展（挂 skill/工具）、LLM 三层配置、场景选型、裸 API 迁移对比（效果提升机制/代价/边界） |
+| [python-sdk-usage.zh.md](python-sdk-usage.zh.md) | 无（本合集原创整理） | 中级 | 使用方式全景：唯一 stdio 调用形态、profile/patch 组合机制、与 Web UI 的隔离与共享、组合扩展（挂 skill/工具）、LLM 三层配置、场景选型、裸 API 迁移对比（效果提升机制/代价/边界） |
 | [python-sdk-reference.zh.md](python-sdk-reference.zh.md) | `python/sdk/README.zh.md` | 深入 | SDK 权威参考：RunResult、通知、runtime 选择 |
-| [jsonrpc-agent.md](jsonrpc-agent.md) | `examples/jsonrpc-agent/README.md` | 中级 | SDK 内置组合的工具清单与环境变量（**英文版**，仓库无中文版） |
+| [jsonrpc-agent.md](jsonrpc-agent.md) | 无（原创整理；原源 `examples/jsonrpc-agent/` 已退役） | 中级 | SDK 内置组合（`sdk` / `sdk-minimal` profile）的工具面、环境变量与组合定制 |
 
 ## 附录：导航
 
@@ -56,18 +56,18 @@
 
 | 目录 | 来源 | 说明 |
 | --- | --- | --- |
-| [examples\skills\cordis-plugin-development](examples/skills/cordis-plugin-development/SKILL.md) | `apps/cli/config/agent-presets/cordis/skills/` | 教模型开发 cordis 插件的内置 skill，SKILL.md 标准写法范例 |
+| [examples\skills\cordis-plugin-development](examples/skills/cordis-plugin-development/SKILL.md) | `packages/preset/agent-presets/presets/cordis/skills/` | 教模型开发 cordis 插件的内置 skill，SKILL.md 标准写法范例 |
 | [examples\skills\editing-cordis-compositions](examples/skills/editing-cordis-compositions/SKILL.md) | 同上 | 教模型编辑组合文件的内置 skill |
 
-> 更多真实 skill 见仓库 `.agents/skills/` 下 10 个维护型 skill（code-review、translate-docs 等）。
+> 更多真实 skill 见仓库 `.agents/skills/` 下 12 个维护型 skill（code-review、translate-docs 等）。
 
 **插件组合示例**（examples\plugins\）——每个都是小而完整的可运行扩展：
 
 | 目录 | 来源 | 说明 |
 | --- | --- | --- |
-| [examples\plugins\web-schedule](examples/plugins/web-schedule/README.zh.md) | `examples/web-schedule/` | 会话内持久提醒 overlay，9 行组合 + 中文说明 |
-| [examples\plugins\web-cordis](examples/plugins/web-cordis/README.zh.md) | `examples/web-cordis/` | 自指 agent：用 cordis 工具检查并改插件树 |
-| [examples\plugins\mcp-memory](examples/plugins/mcp-memory/README.zh.md) | `examples/mcp-memory/` | 通过 MCP 客户端接入三种记忆服务器（协议驱动型插件） |
+| [examples\plugins\web-schedule](examples/plugins/web-schedule/README.zh.md) | `apps/cli/config/examples/schedule/`（原 `examples/web-schedule/`，已迁移） | 会话内持久提醒 overlay + 侧边栏闹钟 UI，12 行组合 + 中文说明 |
+| [examples\plugins\web-cordis](examples/plugins/web-cordis/README.zh.md) | `apps/cli/config/examples/cordis/`（原 `examples/web-cordis/`，已迁移） | 自指 agent：用 cordis 工具检查并改插件树 |
+| [examples\plugins\mcp-memory](examples/plugins/mcp-memory/README.zh.md) | `apps/cli/config/examples/mcp-memory/`（原 `examples/mcp-memory/`，已迁移） | 通过 MCP 客户端接入三种记忆服务器（协议驱动型插件） |
 
 > 这三个都是「组合 patch」写法（引用现成包，不含内联代码）。**从零写插件代码**的完整示例在 first-plugin.zh.md 和 tool.zh.md 教程正文里（scratch-plugin 是教程产物，仓库不单独保存）。
 
@@ -75,8 +75,8 @@
 
 | 文件 | 来源 | 说明 |
 | --- | --- | --- |
-| [minimal.py](examples/python-sdk/minimal.py) | `examples/jsonrpc-agent/minimal.py` | python-sdk.zh.md 教程让跑的最小 agent（43 行） |
-| [minimal.cordis.yml](examples/python-sdk/minimal.cordis.yml) | `examples/jsonrpc-agent/minimal.cordis.yml` | 上述教程用的完整组合文件（82 行） |
+| [minimal.py](examples/python-sdk/minimal.py) | `python/sdk/examples/minimal.py` | python-sdk.zh.md 教程让跑的最小 agent（48 行） |
+| [minimal.cordis.yml](examples/python-sdk/minimal.cordis.yml) | 无（原 `examples/jsonrpc-agent/minimal.cordis.yml`，机制已退役） | 旧版教程的组合文件；现行 SDK 用 `profile`/`patches` 机制，此文件仅作历史参考 |
 
 ## 建议阅读路径
 

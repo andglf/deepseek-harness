@@ -1,3 +1,8 @@
+# [历史参考，2026-09 标注] 本文件原位于 examples/jsonrpc-agent/minimal.cordis.yml。
+# 该组合机制已随顶层 examples/ 退役：现行 Python SDK 不再接受 cordis 配置文件，
+# 改用 profile（sdk / sdk-minimal）+ patches 参数定制组合。
+# 现行等价物见 packages/bundle/sdk-minimal/cordis.patch.yml；概述见 ../../jsonrpc-agent.md。
+#
 # Complete unattended minimal-agent composition for the Python SDK. The model
 # sees one deployment-selected system prompt and only the owner-scoped
 # persistent Bash and string-replace editor tools. Runtime-context injection and
