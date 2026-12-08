@@ -9,6 +9,9 @@
   ],
   "references": [
     {
+      "path": "../../util/text-search"
+    },
+    {
       "path": "../../../vendor/cosmokit"
     },
     {
@@ -30,6 +33,9 @@
       "path": "../../core/session"
     },
     {
+      "path": "../../core/session-store"
+    },
+    {
       "path": "../../core/agent"
     },
     {
@@ -49,6 +55,9 @@
     },
     {
       "path": "../../session/session-title"
+    },
+    {
+      "path": "../../subagent/subagent"
     }
   ]
 }

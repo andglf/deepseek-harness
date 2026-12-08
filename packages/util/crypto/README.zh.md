@@ -15,8 +15,8 @@ kind: "package-library"
 
 - [使用本包](#use-this-package)
 - [API](#api)
-- [Model Experience](#model-experience)
-- [Known Limitations and Deferred Work](#known-limitations-and-deferred-work)
+- [模型体验](#model-experience)
+- [已知限制与延期工作](#known-limitations-and-deferred-work)
 - [开发备注](#dev-note)
 
 -----
@@ -32,25 +32,26 @@ kind: "package-library"
 ## API
 
 ```ts
-import { bytesToBase64, randomUUID, type Uuid } from '@deepseek-ai/dsh-util-crypto'
+import { base64ToBytes, bytesToBase64, randomUUID, type Uuid } from '@deepseek-ai/dsh-util-crypto'
 ```
 
 | 导出 | 角色 |
 |---|---|
+| `base64ToBytes(text)` | 把 base64 文本解码为字节数组；运行时提供 `Uint8Array.fromBase64` 时使用它，否则使用 `atob`；输入不是合法 base64 时抛出错误。 |
 | `bytesToBase64(data)` | 以有界分片把字节数组编码为标准 base64。 |
 | `randomUUID()` | 随机 RFC 9562 v4 UUID 字符串，由 `crypto.getRandomValues` 铸造。可原位替换 `crypto.randomUUID()`。 |
 | `Uuid` | 五段式 UUID 字符串类型，与 `crypto.randomUUID` 声明的返回形状一致。 |
 
 <a id="model-experience"></a>
-## Model Experience
+## 模型体验
 
 间接地，经由用它铸造请求、会话与附件标识符的消费方，这些标识符均不作为语义内容进入提示词。
 
-#### KV Cache effect
+#### KV Cache 影响
 
 无直接失效；铸造标识符的消费方自行负责其请求变化。
 
-## Known Limitations and Deferred Work
+## 已知限制与延期工作
 
 <a id="known-limitations-and-deferred-work"></a>
 
@@ -67,5 +68,3 @@ import { bytesToBase64, randomUUID, type Uuid } from '@deepseek-ai/dsh-util-cryp
 无。
 
 </details>
-
-**运行时不变式：** 不发布伴生入口。这个纯工具不持有事件流或可变运行时数据；其值运算由单元测试覆盖。

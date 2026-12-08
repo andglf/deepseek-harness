@@ -27,10 +27,16 @@
       "path": "../../core/session"
     },
     {
+      "path": "../../core/session-store"
+    },
+    {
       "path": "../../compaction/compaction"
     },
     {
       "path": "../../session/session-projection"
+    },
+    {
+      "path": "../../compaction/compaction-image-offload"
     }
   ]
 }

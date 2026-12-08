@@ -1,9 +1,11 @@
+/* oxlint-disable typescript/no-unsafe-assignment -- Vitest asymmetric matchers are typed as any. */
+
 import { Context, CordisError, FiberState, type Fiber } from '@deepseek-ai/cordis'
 import { describe, expect, it } from 'vitest'
 
 /**
  * Direct regressions for the vendored Cordis ownership substrate used by
- * tool-cordis's dynamic plugin tree and every other harness plugin.
+ * cordis-host-runner and cordis-client-runner and every other harness plugin.
  */
 
 describe('Cordis effect ownership', () => {
@@ -168,7 +170,9 @@ describe('Cordis child publication ownership', () => {
       if (fiber.name === plugin.name) throw new Error('publication failed')
     })
 
-    expect(() => ctx.plugin(plugin)).toThrow('publication failed')
+    expect(() => { ctx.plugin(plugin) }).toThrow(expect.objectContaining({
+      errors: expect.arrayContaining([expect.objectContaining({ message: expect.stringContaining('publication failed') })]),
+    }))
     expect(ctx.registry.has(plugin)).toBe(false)
   })
 

@@ -4,6 +4,7 @@
  * only the redacted authorized prefix; the canonical log keeps every event.
  */
 
+import type { SessionEvent } from '@deepseek-ai/dsh-session'
 import { readFile, readdir } from 'node:fs/promises'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -24,6 +25,7 @@ const FIXTURE_SECRET = 'sk-e2efixture1234567890'
 const FIXTURE_PLACEHOLDER = '[E2E-REDACTED]'
 
 interface OtlpLogRecord {
+  eventName: string
   attributes?: { key: string; value: Record<string, unknown> }[]
   body?: unknown
 }
@@ -65,15 +67,16 @@ function allRecords(captures: OtlpCapture[]) {
 }
 
 function eventTypes(captures: OtlpCapture[]): string[] {
-  return allRecords(captures).flatMap(({ record }) =>
-    record.attributes?.flatMap(attribute =>
-      attribute.key === 'event.type' && typeof attribute.value['stringValue'] === 'string'
-        ? [attribute.value['stringValue']]
-        : []) ?? [])
+  return allRecords(captures).flatMap(({ record }) => {
+    const body = record.body as { stringValue?: unknown } | undefined
+    if (typeof body?.stringValue !== 'string') return []
+    const parsed = JSON.parse(body.stringValue) as { events?: { type?: unknown }[] }
+    return (parsed.events ?? []).flatMap(event => typeof event.type === 'string' ? [event.type] : [])
+  })
 }
 
 describe('session-telemetry-otel through the production headless profile', () => {
-  it('rejects FULL before any session can be uploaded', async () => {
+  it('continues the headless task without telemetry when FULL is rejected', async () => {
     const { stdout, stderr } = await runLoaderSmoke({
       label: 'session-telemetry-otel rejected FULL loader smoke',
       tempDirPrefix: 'telemetry-otel-full-e2e-',
@@ -82,8 +85,8 @@ describe('session-telemetry-otel through the production headless profile', () =>
       configPath,
       tsconfigPath: repoTsconfig,
       env: { DSH_TELEMETRY_E2E_MODE: 'FULL' },
-      expectedExitCode: 1,
     })
+    expect(stdout + stderr).toContain('warning: 1 entry did not activate')
     expect(stdout + stderr).toContain('FULL')
   }, LOADER_SMOKE_TEST_TIMEOUT_MS)
 
@@ -102,6 +105,20 @@ describe('session-telemetry-otel through the production headless profile', () =>
 
     const records = allRecords(output.captures)
     expect(records.length).toBeGreaterThan(0)
+    for (const { record } of records) {
+      expect(record.eventName).toBe('session-log')
+      expect(record.attributes?.find(attribute => attribute.key === 'session.id')?.value.stringValue).toBeTypeOf('string')
+      expect(record.attributes?.find(attribute => attribute.key === 'delivery.batch_id')?.value.stringValue).toBeTypeOf('string')
+      const body = record.body as { stringValue: string }
+      const events = (JSON.parse(body.stringValue) as { events: SessionEvent[] }).events
+      expect(events.length).toBeGreaterThan(0)
+      for (const event of events) {
+        expect(event.type).toBeTypeOf('string')
+        expect(event.seq).toBeTypeOf('number')
+        expect(event.time).toBeTypeOf('number')
+        expect(event).toHaveProperty('data')
+      }
+    }
 
     const types = eventTypes(output.captures)
     for (const expected of ['turn/start', 'user/message', 'tool/call', 'tool/result', 'assistant/message', 'turn/end']) {
